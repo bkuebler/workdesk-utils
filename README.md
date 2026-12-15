@@ -38,9 +38,9 @@ Optional, e.g. managed by a configuration management tool:
 Directories tagged with `CACHEDIR.TAG` are always excluded (`--exclude-caches`).
 `home-backup.sh` exits with restic's exit code on failure.
 
-If no SSH agent is known (`SSH_AUTH_SOCK` unset) and a
+If the current SSH agent holds no keys (or none is set) and a
 [keychain](https://www.funtoo.org/Funtoo:Keychain) file `~/.keychain/<hostname>-sh` exists, it is
-loaded — useful for SFTP repositories with a passphrase-protected key. keychain is optional.
+loaded — e.g. under systemd, where `SSH_AUTH_SOCK` often points to the empty GNOME keyring agent — useful for SFTP repositories with a passphrase-protected key. keychain is optional.
 
 ### Scheduled runs (systemd user timer)
 
@@ -49,6 +49,8 @@ loaded — useful for SFTP repositories with a passphrase-protected key. keychai
 [Service]
 Type=oneshot
 Environment=RESTIC_ENV_FILE=%h/.config/restic/env
+# fail instead of waiting for a passphrase dialog nobody answers
+Environment=SSH_ASKPASS_REQUIRE=never
 ExecStart=%h/path/to/workdesk-utils/bin/home-backup.sh
 ExecStartPost=%h/path/to/workdesk-utils/bin/home-cleanup.sh
 
