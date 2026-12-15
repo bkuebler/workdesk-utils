@@ -1,61 +1,62 @@
 #!/usr/bin/env bash
+# Checks out the dotfiles from the bare repository ~/Backups/home.git into $HOME after the
+# repository has been restored from restic. Conflicting default files are moved aside.
 
-# Fehler abfangen
+# Fail on errors
 set -euo pipefail
 
-# Pfade definieren
+# Paths
 GIT_DIR="$HOME/Backups/home.git"
 WORK_TREE="$HOME"
 CONFLICT_BACKUP="$HOME/.dotfiles-backup-restore"
 
-echo "=== Starte Dotfiles Recovery aus Bare-Repository ==="
+echo "=== Restoring dotfiles from the bare repository ==="
 
-# 1. Prüfen, ob das Bare-Repo überhaupt existiert
+# 1. Make sure the bare repository exists
 if [ ! -d "$GIT_DIR" ]; then
-    echo "❌ Fehler: Das Repository unter $GIT_DIR wurde nicht gefunden!"
-    echo "Bitte stelle sicher, dass Restic das Verzeichnis bereits wiederhergestellt hat."
+    echo "❌ Error: repository not found at $GIT_DIR!"
+    echo "Make sure restic has already restored this directory."
     exit 1
 fi
 
-# Basis-Git-Befehl für das Bare-Repo definieren
+# Git command for the bare repository
 git_cmd() {
     /usr/bin/git --git-dir="$GIT_DIR" --work-tree="$WORK_TREE" "$@"
 }
 
-# 2. Versuchen auszuchecken und potenzielle Konflikte abfangen
-echo "Prüfe auf bestehende Standarddateien im Home-Verzeichnis..."
+# 2. Try to check out and handle conflicts
+echo "Checking for existing default files in the home directory..."
 
-# Wir fangen den Fehler ab, falls Dateien das Auschecken blockieren
+# Catch the error if existing files block the checkout
 if ! git_cmd checkout 2>/tmp/git_checkout_error.log; then
-    
-    echo "⚠️ Konflikt: Es existieren bereits Standarddateien, die überschrieben würden."
-    echo "Erstelle Backup-Verzeichnis unter: $CONFLICT_BACKUP"
+
+    echo "⚠️ Conflict: existing default files would be overwritten."
+    echo "Creating backup directory: $CONFLICT_BACKUP"
     mkdir -p "$CONFLICT_BACKUP"
-    
-    # Extrahiere die blockierenden Dateien aus dem Git-Error-Log
-    # Zeilen, die mit vier Leerzeichen beginnen, enthalten die Dateipfade
+
+    # Extract the blocking files from git's error output:
+    # lines starting with four spaces contain the file paths
     grep -E "^[[:space:]]{4}" /tmp/git_checkout_error.log | sed 's/^[[:space:]]*//' | while read -r file; do
         if [ -e "$WORK_TREE/$file" ]; then
-            echo "-> Verschiebe: $file"
-            # Verzeichnisstruktur im Backup-Ordner nachbauen
+            echo "-> Moving: $file"
+            # Recreate the directory structure in the backup directory
             mkdir -p "$CONFLICT_BACKUP/$(dirname "$file")"
             mv "$WORK_TREE/$file" "$CONFLICT_BACKUP/$file"
         fi
     done
-    
-    # Erneuter Checkout-Versuch, nachdem der Weg frei ist
-    echo "Führe Checkout erneut aus..."
+
+    # Retry the checkout now that the way is clear
+    echo "Retrying checkout..."
     git_cmd checkout
 else
-    echo "Müheloser Checkout: Keine kollidierenden Dateien gefunden."
+    echo "Clean checkout: no conflicting files found."
 fi
 
-# 3. Untracked Files wieder auf 'normal' setzen (falls beim Import verstellt)
+# 3. Reset untracked-file display to 'normal' (in case it was changed during import)
 git_cmd config --local status.showUntrackedFiles normal
 
-echo "✅ Erfolgreich wiederhergestellt!"
-echo "Deine Dotfiles wurden erfolgreich in $WORK_TREE eingespielt."
+echo "✅ Restore completed!"
+echo "Your dotfiles have been checked out into $WORK_TREE."
 if [ -d "$CONFLICT_BACKUP" ] && [ "$(ls -A "$CONFLICT_BACKUP")" ]; then
-    echo "ℹ️ Hinweis: Ersetzte Standarddateien wurden unter $CONFLICT_BACKUP gesichert."
+    echo "ℹ️ Note: replaced default files were saved to $CONFLICT_BACKUP."
 fi
-

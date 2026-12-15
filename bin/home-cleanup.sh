@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Räumt die restic-Snapshots von home-backup.sh auf (Aufbewahrung pro Host und Pfadliste).
-# RESTIC_ENV_FILE und keychain wie in home-backup.sh.
+# Prunes the restic snapshots created by home-backup.sh (retention per host and path list).
+# RESTIC_ENV_FILE and keychain are handled as in home-backup.sh.
 set -euo pipefail
 
 if [ -z "${RESTIC_REPOSITORY:-}" ] && [ -n "${RESTIC_ENV_FILE:-}" ] && [ -r "$RESTIC_ENV_FILE" ]; then
@@ -10,9 +10,9 @@ if [ -z "${RESTIC_REPOSITORY:-}" ] && [ -n "${RESTIC_ENV_FILE:-}" ] && [ -r "$RE
     set +a
 fi
 
-# SSH-Agent von keychain übernehmen (SFTP-Ziel mit Key-Passphrase), wenn der aktuelle Agent
-# keine Schlüssel hat oder keiner gesetzt ist - z. B. unter systemd, wo oft der leere Agent des
-# GNOME-Schlüsselbunds in SSH_AUTH_SOCK steht.
+# Use the keychain SSH agent (SFTP target with a passphrase-protected key) if the current agent
+# holds no keys or none is set - e.g. under systemd, where SSH_AUTH_SOCK often points to the
+# empty GNOME keyring agent.
 KEYCHAIN_FILE="$HOME/.keychain/$(uname -n)-sh"
 if ! ssh-add -l >/dev/null 2>&1 && [ -r "$KEYCHAIN_FILE" ]; then
     # shellcheck disable=SC1090
